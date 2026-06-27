@@ -23,6 +23,9 @@ class StateBackend(Protocol):
     def add_pending_guest(self, user_id: str) -> None: ...
     def remove_pending_guest(self, user_id: str) -> None: ...
     def is_pending_guest(self, user_id: str) -> bool: ...
+    def record_user_added(self, user_id: str, channel_id: str, ts: float) -> None: ...
+    def get_expired_users(self, cutoff_ts: float) -> list[tuple[str, str]]: ...
+    def remove_tracked_user(self, user_id: str) -> None: ...
 
 
 class RedisState:
@@ -31,6 +34,10 @@ class RedisState:
         self.state_key = "welcome_bot:state"
         self.processed_key = "welcome_bot:processed"
         self.pending_key = "welcome_bot:pending_guests"
+        # Sorted set scored by add-time (for "who has expired" queries) plus a
+        # hash mapping user -> channel they were added to (for the kick).
+        self.added_at_key = "welcome_bot:added_at"
+        self.added_channel_key = "welcome_bot:added_channel"
 
     def get_state(self) -> BotState:
         data = self.redis.hgetall(self.state_key)
@@ -65,11 +72,28 @@ class RedisState:
     def is_pending_guest(self, user_id: str) -> bool:
         return self.redis.sismember(self.pending_key, user_id)
 
+    def record_user_added(self, user_id: str, channel_id: str, ts: float) -> None:
+        self.redis.zadd(self.added_at_key, {user_id: ts})
+        self.redis.hset(self.added_channel_key, user_id, channel_id or "")
+
+    def get_expired_users(self, cutoff_ts: float) -> list[tuple[str, str]]:
+        user_ids = self.redis.zrangebyscore(self.added_at_key, "-inf", cutoff_ts)
+        if not user_ids:
+            return []
+        channels = self.redis.hmget(self.added_channel_key, user_ids)
+        return [(uid, ch or "") for uid, ch in zip(user_ids, channels)]
+
+    def remove_tracked_user(self, user_id: str) -> None:
+        self.redis.zrem(self.added_at_key, user_id)
+        self.redis.hdel(self.added_channel_key, user_id)
+
 
 class InMemoryState:
     def __init__(self):
         self._state = BotState()
         self._lock = Lock()
+        # user_id -> (added_ts, channel_id)
+        self._added: dict[str, tuple[float, str]] = {}
 
     def get_state(self) -> BotState:
         with self._lock:
@@ -102,3 +126,19 @@ class InMemoryState:
     def is_pending_guest(self, user_id: str) -> bool:
         with self._lock:
             return user_id in self._state.pending_guests
+
+    def record_user_added(self, user_id: str, channel_id: str, ts: float) -> None:
+        with self._lock:
+            self._added[user_id] = (ts, channel_id or "")
+
+    def get_expired_users(self, cutoff_ts: float) -> list[tuple[str, str]]:
+        with self._lock:
+            return [
+                (uid, channel_id)
+                for uid, (ts, channel_id) in self._added.items()
+                if ts <= cutoff_ts
+            ]
+
+    def remove_tracked_user(self, user_id: str) -> None:
+        with self._lock:
+            self._added.pop(user_id, None)

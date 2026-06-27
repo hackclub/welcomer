@@ -19,6 +19,12 @@ class Config:
 
     PIN_WELCOME_MESSAGE: bool = os.environ.get("PIN_WELCOME_MESSAGE", "true").lower() == "true"
 
+    # Auto-removal: remove users from the welcome channel this many days after
+    # they were added. 0 (the default) disables removal entirely.
+    REMOVAL_AFTER_DAYS: float = float(os.environ.get("REMOVAL_AFTER_DAYS", "0") or "0")
+    # How often the background sweeper checks for expired users, in minutes.
+    REMOVAL_CHECK_INTERVAL_MINUTES: int = int(os.environ.get("REMOVAL_CHECK_INTERVAL_MINUTES", "60"))
+
     DEFAULT_CHANNELS: list[str] = [
         c.strip() for c in os.environ.get(
             "DEFAULT_CHANNELS",
@@ -65,4 +71,8 @@ class Config:
             errors.append("SLACK_SIGNING_SECRET is required")
         if cls.BATCH_SIZE < 1:
             errors.append("BATCH_SIZE must be at least 1")
+        if cls.REMOVAL_AFTER_DAYS < 0:
+            errors.append("REMOVAL_AFTER_DAYS cannot be negative")
+        if cls.REMOVAL_AFTER_DAYS > 0 and cls.REMOVAL_CHECK_INTERVAL_MINUTES < 1:
+            errors.append("REMOVAL_CHECK_INTERVAL_MINUTES must be at least 1")
         return errors

@@ -1,5 +1,7 @@
 import logging
 import sys
+import threading
+import time
 
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
@@ -233,7 +235,31 @@ def main():
     logger.info(f"Enabled: {Config.BOT_ENABLED}")
     logger.info(f"Batch size: {Config.BATCH_SIZE}")
     logger.info(f"Channel format: {Config.get_channel_name(1)}, {Config.get_channel_name(2)}, ...")
+    if Config.REMOVAL_AFTER_DAYS > 0:
+        logger.info(f"Auto-removal: after {Config.REMOVAL_AFTER_DAYS} day(s), checked every {Config.REMOVAL_CHECK_INTERVAL_MINUTES} min")
+    else:
+        logger.info("Auto-removal: disabled")
     logger.info("=" * 50)
+
+    if Config.REMOVAL_AFTER_DAYS > 0:
+        if not Config.REDIS_URL:
+            logger.warning(
+                "Auto-removal is enabled without REDIS_URL — add-times are kept "
+                "in memory only and will be lost on restart, so users added before "
+                "a restart won't be removed. Set REDIS_URL for durable tracking."
+            )
+
+        def _removal_sweeper():
+            interval = Config.REMOVAL_CHECK_INTERVAL_MINUTES * 60
+            while True:
+                try:
+                    channel_manager.remove_expired_users()
+                except Exception:
+                    logger.exception("Error during expired-user removal sweep")
+                time.sleep(interval)
+
+        threading.Thread(target=_removal_sweeper, daemon=True, name="removal-sweeper").start()
+        logger.info("Removal sweeper thread started")
 
     if Config.SLACK_APP_TOKEN:
         handler = SocketModeHandler(app, Config.SLACK_APP_TOKEN)
