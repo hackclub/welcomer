@@ -23,7 +23,7 @@ class Config:
     # they were added. 0 (the default) disables removal entirely.
     REMOVAL_AFTER_DAYS: float = float(os.environ.get("REMOVAL_AFTER_DAYS", "0") or "0")
     # How often the background sweeper checks for expired users, in minutes.
-    REMOVAL_CHECK_INTERVAL_MINUTES: int = int(os.environ.get("REMOVAL_CHECK_INTERVAL_MINUTES", "60"))
+    REMOVAL_CHECK_INTERVAL_MINUTES: int = int(os.environ.get("REMOVAL_CHECK_INTERVAL_MINUTES", "60") or "60")
 
     DEFAULT_CHANNELS: list[str] = [
         c.strip() for c in os.environ.get(

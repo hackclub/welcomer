@@ -73,8 +73,13 @@ class RedisState:
         return self.redis.sismember(self.pending_key, user_id)
 
     def record_user_added(self, user_id: str, channel_id: str, ts: float) -> None:
-        self.redis.zadd(self.added_at_key, {user_id: ts})
-        self.redis.hset(self.added_channel_key, user_id, channel_id or "")
+        # Write both keys atomically so a user can never appear in the add-time
+        # sorted set without a matching channel entry (which would make the
+        # sweep silently drop them without kicking).
+        pipe = self.redis.pipeline()
+        pipe.zadd(self.added_at_key, {user_id: ts})
+        pipe.hset(self.added_channel_key, user_id, channel_id or "")
+        pipe.execute()
 
     def get_expired_users(self, cutoff_ts: float) -> list[tuple[str, str]]:
         user_ids = self.redis.zrangebyscore(self.added_at_key, "-inf", cutoff_ts)
@@ -84,8 +89,10 @@ class RedisState:
         return [(uid, ch or "") for uid, ch in zip(user_ids, channels)]
 
     def remove_tracked_user(self, user_id: str) -> None:
-        self.redis.zrem(self.added_at_key, user_id)
-        self.redis.hdel(self.added_channel_key, user_id)
+        pipe = self.redis.pipeline()
+        pipe.zrem(self.added_at_key, user_id)
+        pipe.hdel(self.added_channel_key, user_id)
+        pipe.execute()
 
 
 class InMemoryState:
