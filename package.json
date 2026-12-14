@@ -2,9 +2,6 @@
   "name": "welcomer",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": "22.x"
-  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
