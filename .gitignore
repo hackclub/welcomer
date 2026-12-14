@@ -13,3 +13,9 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Node / Vercel
+node_modules/
+.vercel/
+.vercel
+.env*

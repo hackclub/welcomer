@@ -8,7 +8,7 @@ Assigns new Slack members to welcome channels in rolling batches.
 - Rotates to next channel when batch size (default 500) is hit
 - Posts & pins a welcome message in each channel
 - Handles MCG/SCG guests - adds them after they're promoted
-- `/i-need-help` command to ping the welcome committee
+- `/helpme` command to ping the welcome committee
 
 ## Setup
 
@@ -28,9 +28,9 @@ OAuth & Permissions → Bot Token Scopes:
 - `commands`
 - `users:read`
 
-### 3. Enable Socket Mode
+### 3. Request URLs
 
-Socket Mode → Enable → Create app token with `connections:write`
+Socket Mode stays off. Point Event Subscriptions, Interactivity and the slash command at `https://eps-welcomer-bot.hackclub.dev/api/slack/events`.
 
 ### 4. Subscribe to Events
 
@@ -44,16 +44,18 @@ Event Subscriptions → Enable → Subscribe to bot events:
 
 Slash Commands → Create:
 
-- Command: `/i-need-help`
+- Command: `/helpme`
 - Description: Request help from welcome committee
 
-### 6. Install & Run
+### 6. Deploy
+
+The bot runs on Vercel Functions via `@vercel/slack-bolt`. `api/slack/events.ts` receives all Slack traffic, and a cron (`vercel.json`, hourly) calls `api/cron/sweep.ts` to remove expired users.
 
 ```bash
-pip install -r requirements.txt
-cp .env.example .env
-# fill in your tokens
-python app.py
+bun install
+vc link --scope hackclub --project welcomer
+vc env add DATABASE_URL production   # and the other vars from .env.example
+vc deploy --prod
 ```
 
 ## Config
@@ -68,36 +70,18 @@ python app.py
 | `DEFAULT_CHANNELS` | Comma-separated channel IDs to auto-add |
 | `OPTIN_PROMPT_CHANNEL` | Where to send opt-in prompts |
 | `WELCOME_COMMITTEE_CHANNEL` | Where help requests go |
-| `REDIS_URL` | Redis connection URL for persistence |
+| `DATABASE_URL` | Postgres connection URL (required) |
 
 ## Persistence
 
-Set `REDIS_URL` for persistent state across restarts. Without it, uses in-memory (state lost on restart).
+`DATABASE_URL` is required. Serverless invocations share no memory, so processed users, the batch counter, guest tracking and add-times live in Postgres. Tables are created on first use.
 
 ## Local Dev
 
 ```bash
-# create venv
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
-
-# install deps
-pip install -r requirements.txt
-
-# copy env and fill in your tokens
-cp .env.example .env
-
-# run (uses Socket Mode, no public URL needed)
-python app.py
+bun install
+vc env pull .env.local
+bunx tsc --noEmit
 ```
 
-To test without Redis, just leave `REDIS_URL` empty - state will be in-memory.
-
-For local Redis:
-```bash
-# with Docker
-docker run -d -p 6379:6379 redis
-
-# or install locally
-brew install redis && redis-server
-```
+Slack needs a public URL, so test against a Vercel preview deployment or a tunnel to `vc dev`.

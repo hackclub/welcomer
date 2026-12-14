@@ -1,0 +1,22 @@
+{
+  "name": "welcomer",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@slack/bolt": "^5.2.0",
+    "@slack/web-api": "^8.8.0",
+    "@vercel/slack-bolt": "^2.0.0-rc.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "display_information": {
+    "name": "Welcomer",
+    "description": "Helping manage new members!",
+    "background_color": "#298a6a"
+  },
+  "features": {
+    "app_home": {},
+    "bot_user": {
+      "display_name": "Welcomer",
+      "always_online": false
+    },
+    "slash_commands": [
+      {
+        "command": "/helpme",
+        "description": "Request help from welcome committee",
+        "should_escape": false,
+        "url": "https://eps-welcomer-bot.hackclub.dev/api/slack/events"
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "channels:join",
+        "channels:manage",
+        "channels:read",
+        "chat:write",
+        "commands",
+        "groups:read",
+        "mpim:read",
+        "pins:write",
+        "users:read",
+        "groups:write"
+      ]
+    },
+    "pkce_enabled": false
+  },
+  "settings": {
+    "socket_mode_enabled": false,
+    "org_deploy_enabled": false,
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://eps-welcomer-bot.hackclub.dev/api/slack/events"
+    },
+    "event_subscriptions": {
+      "bot_events": [
+        "member_joined_channel",
+        "team_join",
+        "user_change"
+      ],
+      "request_url": "https://eps-welcomer-bot.hackclub.dev/api/slack/events"
+    },
+    "token_rotation_enabled": false,
+    "app_level_token_rotation_enabled": false,
+    "is_mcp_enabled": false
+  }
+}
